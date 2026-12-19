@@ -90,27 +90,32 @@ impl Launcher {
         }
     }
 
-    fn open_project(&mut self, index: usize) {
+    fn open_project(&mut self, ctx: &egui::Context, index: usize) {
         let (name, app_name, result) = {
             let project = &self.projects[index];
             let app = &self.config.apps[self.app_index];
             (project.name.clone(), app.name.clone(), launch(app, project))
         };
-        self.status = match result {
+        match result {
             Ok(LaunchResult::Opened) => {
                 self.record_recent(&name);
-                Some(format!("{name} -> {app_name}"))
+                self.status = Some(format!("{name} -> {app_name}"));
+                self.hide(ctx);
             }
             Ok(LaunchResult::Focused) => {
                 self.record_recent(&name);
-                Some(format!("{name} (ya abierta en {app_name})"))
+                self.status = Some(format!("{name} (ya abierta en {app_name})"));
+                self.hide(ctx);
             }
             Ok(LaunchResult::OpenedNoFocusPermission) => {
                 self.record_recent(&name);
-                Some(format!("{name} -> {app_name} (sin permiso Accesibilidad)"))
+                self.status = Some(format!("{name} -> {app_name} (sin permiso Accesibilidad)"));
+                self.hide(ctx);
             }
-            Err(e) => Some(format!("No se pudo abrir {name}: {e}")),
-        };
+            Err(e) => {
+                self.status = Some(format!("No se pudo abrir {name}: {e}"));
+            }
+        }
     }
 
     fn record_recent(&mut self, name: &str) {
@@ -129,13 +134,17 @@ impl Launcher {
         self.focus_query = true;
     }
 
+    fn hide(&mut self, ctx: &egui::Context) {
+        self.hidden = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    }
+
     fn toggle_visible(&mut self, ctx: &egui::Context) {
         let focused = ctx.input(|i| i.focused);
         if self.hidden || !focused {
             self.show(ctx);
         } else {
-            self.hidden = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hide(ctx);
         }
     }
 
@@ -245,7 +254,7 @@ impl eframe::App for Launcher {
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
             if let Some(&(idx, _)) = matched.get(self.selected) {
-                self.open_project(idx);
+                self.open_project(&ctx, idx);
             }
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -351,7 +360,7 @@ impl eframe::App for Launcher {
                             }
                             if resp.double_clicked() {
                                 self.selected = i;
-                                self.open_project(idx);
+                                self.open_project(&ctx, idx);
                             }
                         }
                     });

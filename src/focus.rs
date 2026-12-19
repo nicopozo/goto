@@ -18,6 +18,44 @@ pub fn focus_existing_window(
     FocusOutcome::NotFound
 }
 
+/// Comprueba si `title` contiene `project` como nombre completo (sin estar pegado a
+/// otros caracteres de nombre como `-`, `_`, `.` o alfanuméricos).
+/// Evita que `ncs-reconciliations` matchee una ventana de `ncs-reconciliations-fe`
+/// o que `goto` matchee un archivo `goto.rs`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn title_matches_project(title: &str, project: &str) -> bool {
+    let needle = project.to_lowercase();
+    if needle.is_empty() {
+        return false;
+    }
+    let haystack = title.to_lowercase();
+    let is_name_char = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.');
+
+    let mut search_from = 0;
+    while let Some(rel) = haystack[search_from..].find(&needle) {
+        let start = search_from + rel;
+        let end = start + needle.len();
+        let before_ok = haystack[..start]
+            .chars()
+            .next_back()
+            .map_or(true, |c| !is_name_char(c));
+        let after_ok = haystack[end..]
+            .chars()
+            .next()
+            .map_or(true, |c| !is_name_char(c));
+        if before_ok && after_ok {
+            return true;
+        }
+        // Avanzar al siguiente carácter para seguir buscando otras ocurrencias.
+        let step = haystack[start..]
+            .chars()
+            .next()
+            .map_or(1, char::len_utf8);
+        search_from = start + step;
+    }
+    false
+}
+
 #[cfg(target_os = "macos")]
 mod macos {
     use std::ffi::{c_char, c_void, CString};
@@ -25,7 +63,7 @@ mod macos {
 
     use objc2_app_kit::{NSApplicationActivationOptions, NSWorkspace};
 
-    use super::FocusOutcome;
+    use super::{title_matches_project, FocusOutcome};
 
     type CFTypeRef = *const c_void;
     type CFArrayRef = *const c_void;
@@ -154,7 +192,6 @@ mod macos {
         }
 
         let cmd_bin = app_command.split_whitespace().next().unwrap_or("");
-        let target = project_name.to_lowercase();
         let my_pid = std::process::id() as i32;
 
         let Some(windows_attr) = cf_string("AXWindows") else {
@@ -219,7 +256,7 @@ mod macos {
                 }
                 let title_ref = CfRef(title_val);
                 if let Some(title) = read_cf_string(title_ref.0) {
-                    if title.to_lowercase().contains(&target) {
+                    if title_matches_project(&title, project_name) {
                         unsafe {
                             let _ = AXUIElementPerformAction(win, raise_action.0);
                         }
@@ -234,5 +271,43 @@ mod macos {
         }
 
         FocusOutcome::NotFound
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::title_matches_project;
+
+    #[test]
+    fn exact_and_delimited_titles_match() {
+        assert!(title_matches_project("ncs-reconciliations", "ncs-reconciliations"));
+        assert!(title_matches_project("ncs-reconciliations — main.rs", "ncs-reconciliations"));
+        assert!(title_matches_project("main.rs — ncs-reconciliations", "ncs-reconciliations"));
+        assert!(title_matches_project("ncs-reconciliations [~/Projects/ncs-reconciliations]", "ncs-reconciliations"));
+        assert!(title_matches_project("~/Projects/ncs-reconciliations — -zsh", "ncs-reconciliations"));
+        assert!(title_matches_project("NCS-RECONCILIATIONS", "ncs-reconciliations"));
+    }
+
+    #[test]
+    fn prefix_or_suffix_sibling_projects_do_not_match() {
+        assert!(!title_matches_project("ncs-reconciliations-fe", "ncs-reconciliations"));
+        assert!(!title_matches_project("ncs-reconciliations-fe — App.tsx", "ncs-reconciliations"));
+        assert!(!title_matches_project("App.tsx — ncs-reconciliations-fe", "ncs-reconciliations"));
+        assert!(!title_matches_project("my-ncs-reconciliations", "ncs-reconciliations"));
+        assert!(!title_matches_project("ncs-reconciliations_v2", "ncs-reconciliations"));
+        assert!(!title_matches_project("ncs-reconciliations2", "ncs-reconciliations"));
+    }
+
+    #[test]
+    fn file_extension_does_not_false_match_project() {
+        assert!(!title_matches_project("goto.rs — other-project", "goto"));
+    }
+
+    #[test]
+    fn matches_second_occurrence_when_first_is_substring() {
+        assert!(title_matches_project(
+            "ncs-reconciliations-fe — ncs-reconciliations",
+            "ncs-reconciliations"
+        ));
     }
 }
