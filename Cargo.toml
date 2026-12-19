@@ -1,0 +1,17 @@
+[package]
+name = "goto"
+version = "0.1.0"
+edition = "2021"
+description = "Go To Project — un launcher de proyectos rápido y simple"
+
+[dependencies]
+eframe = "0.38"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+global-hotkey = "0.6"
+rfd = "0.15"
+tray-icon = "0.28"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSRunningApplication", "NSWorkspace"] }

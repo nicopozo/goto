@@ -1,0 +1,46 @@
+# Configuración de ejemplo de goto ("Go To Project").
+#
+# Copiá este archivo a la ubicación real de config y editalo a gusto:
+#   Linux/macOS:  ~/.config/goto/config.toml
+#   Windows:      %APPDATA%\goto\config.toml
+#
+# Si ese archivo no existe, goto lo genera solo con estos mismos defaults.
+
+# Carpeta raíz donde buscar los proyectos (sus subcarpetas).
+projects_dir = "~/Projects"
+
+# Hotkey global para mostrar/esconder la app.
+# Modificadores: cmd/command/super/win, alt/option, shift, ctrl/control.
+# Teclas: letras (a-z), números (0-9), space, enter, esc, tab, backspace.
+hotkey = "cmd+shift+k"
+
+# Tamaño de la ventana [ancho, alto] en píxeles lógicos.
+# goto lo actualiza solo al cerrar u ocultar la ventana.
+window_size = [620.0, 460.0]
+
+# Proyectos abiertos recientemente (del más reciente al más viejo).
+# Se gestiona automáticamente; normalmente lo dejás vacío.
+recent = []
+
+# Apps con las que podés abrir un proyecto.
+# En `command`, el literal `{}` se reemplaza por la ruta del proyecto.
+# `terminal` es un caso especial: abre una terminal en la carpeta del proyecto.
+[[apps]]
+name = "Zed"
+command = "zed {}"
+
+[[apps]]
+name = "VS Code"
+command = "code {}"
+
+[[apps]]
+name = "IntelliJ"
+command = "idea {}"
+
+[[apps]]
+name = "Antigravity"
+command = "agy-ide {}"
+
+[[apps]]
+name = "Terminal"
+command = "terminal"
